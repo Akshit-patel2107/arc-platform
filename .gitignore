@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Local ARC runtime database, uploads, and auto-generated dev secrets
+.arc-data/
+
+# Logs & OS files
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

@@ -1,0 +1,285 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   ARC CENTRALIZED THEME — WARM AMBIENT GLASS · SPATIAL INTERFACE
+   Adjust any variable here to restyle the entire application globally.
+   ========================================================================== */
+
+:root {
+  --font-inter: "Inter", "Geist", "Manrope", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Base Warm Neutrals */
+  --arc-bg: #242321;
+  --arc-charcoal: #2b2928;
+  --arc-surface: #35312f;
+  --arc-surface-elevated: #423b38;
+  --arc-stone: #514945;
+
+  /* Borders */
+  --arc-border: rgba(232, 226, 220, 0.1);
+  --arc-border-soft: rgba(232, 226, 220, 0.06);
+  --arc-border-focus: rgba(201, 184, 167, 0.42);
+
+  /* Text Hierarchy */
+  --arc-text-primary: #f1ece7;
+  --arc-text-secondary: #c0b8b2;
+  --arc-text-muted: #938b85;
+  --arc-text-disabled: #6e6762;
+
+  /* Muted Warm Accents */
+  --arc-accent-champagne: #c9b8a7;
+  --arc-accent-lavender: #b8a5db;
+  --arc-accent-rose: #d8a5b8;
+  --arc-accent-peach: #e8bfa9;
+  --arc-accent-sage: #a7b6a0;
+  --arc-accent-ivory: #e8e2dc;
+
+  /* Gradients */
+  --arc-grad-primary: linear-gradient(135deg, #e8bfa9 0%, #c6b3e5 52%, #d8a5b8 100%);
+  --arc-grad-secondary: linear-gradient(135deg, #b8a5db 0%, #e8bfa9 100%);
+  --arc-grad-neutral: linear-gradient(160deg, #514945 0%, #35312f 55%, #242321 100%);
+
+  /* Glass Depth Tokens */
+  --arc-glass-1-bg: rgba(43, 41, 40, 0.48);
+  --arc-glass-2-bg: rgba(53, 49, 47, 0.58);
+  --arc-glass-3-bg: rgba(66, 59, 56, 0.72);
+  --arc-glass-shadow: 0 16px 48px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --arc-glass-shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* Radii & Motion */
+  --arc-radius-sm: 12px;
+  --arc-radius-btn: 16px;
+  --arc-radius-panel: 24px;
+  --arc-radius-workspace: 28px;
+  --arc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--arc-bg);
+    color: var(--arc-text-primary);
+    scroll-behavior: smooth;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  body {
+    background:
+      radial-gradient(58% 48% at 14% 8%, rgba(232, 191, 169, 0.065) 0%, transparent 62%),
+      radial-gradient(50% 45% at 86% 18%, rgba(184, 165, 219, 0.055) 0%, transparent 64%),
+      radial-gradient(55% 50% at 50% 92%, rgba(81, 73, 69, 0.22) 0%, transparent 65%),
+      linear-gradient(180deg, #242321 0%, #211f1e 55%, #1c1a19 100%);
+    background-attachment: fixed;
+    color: var(--arc-text-primary);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgba(201, 184, 167, 0.28);
+    color: var(--arc-text-primary);
+  }
+}
+
+/* ==========================================================================
+   THREE LAYERED GLASS LEVELS
+   ========================================================================== */
+
+/* Glass Level 1 — Subtle (secondary panels, background cards) */
+.arc-glass-1,
+.arc-panel {
+  background: var(--arc-glass-1-bg);
+  backdrop-filter: blur(18px) saturate(115%);
+  -webkit-backdrop-filter: blur(18px) saturate(115%);
+  border: 1px solid var(--arc-border-soft);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* Glass Level 2 — Standard (main workspace panels, navigation pills) */
+.arc-glass-2,
+.arc-glass,
+.arc-glass-panel {
+  background: var(--arc-glass-2-bg);
+  backdrop-filter: blur(24px) saturate(120%);
+  -webkit-backdrop-filter: blur(24px) saturate(120%);
+  border: 1px solid var(--arc-border);
+  box-shadow: var(--arc-glass-shadow);
+}
+
+.arc-glass-workspace {
+  background: linear-gradient(
+    158deg,
+    rgba(66, 59, 56, 0.52) 0%,
+    rgba(43, 41, 40, 0.68) 58%,
+    rgba(36, 35, 33, 0.82) 100%
+  );
+  backdrop-filter: blur(28px) saturate(122%);
+  -webkit-backdrop-filter: blur(28px) saturate(122%);
+  border: 1px solid var(--arc-border);
+  border-radius: var(--arc-radius-workspace);
+  box-shadow: var(--arc-glass-shadow-lg);
+}
+
+/* Glass Level 3 — Elevated (popovers, modals, floating pill bar) */
+.arc-glass-3,
+.arc-glass-pill {
+  background: var(--arc-glass-3-bg);
+  backdrop-filter: blur(28px) saturate(125%);
+  -webkit-backdrop-filter: blur(28px) saturate(125%);
+  border: 1px solid rgba(232, 226, 220, 0.13);
+  box-shadow: var(--arc-glass-shadow-lg);
+}
+
+/* ==========================================================================
+   BUTTONS, INPUTS, PILLS, TOGGLES & SLIDERS
+   ========================================================================== */
+
+.arc-btn-primary {
+  background: var(--arc-grad-primary);
+  color: #242321;
+  border-radius: var(--arc-radius-btn);
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 200ms var(--arc-ease), filter 200ms var(--arc-ease), box-shadow 200ms var(--arc-ease);
+}
+.arc-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.arc-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.arc-btn-primary:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.arc-btn-secondary {
+  background: rgba(66, 59, 56, 0.55);
+  color: var(--arc-accent-ivory);
+  border: 1px solid var(--arc-border);
+  border-radius: var(--arc-radius-btn);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+  transition: background-color 200ms var(--arc-ease), border-color 200ms var(--arc-ease), transform 200ms var(--arc-ease);
+}
+.arc-btn-secondary:hover:not(:disabled) {
+  background: rgba(81, 73, 69, 0.72);
+  border-color: rgba(232, 226, 220, 0.18);
+}
+
+.arc-btn-tertiary {
+  background: transparent;
+  color: var(--arc-text-secondary);
+  border-radius: var(--arc-radius-btn);
+  transition: background-color 200ms var(--arc-ease), color 200ms var(--arc-ease);
+}
+.arc-btn-tertiary:hover:not(:disabled) {
+  background: rgba(232, 226, 220, 0.06);
+  color: var(--arc-text-primary);
+}
+
+.arc-input {
+  background: rgba(36, 35, 33, 0.65);
+  border: 1px solid var(--arc-border);
+  border-radius: 14px;
+  color: var(--arc-text-primary);
+  transition: border-color 220ms var(--arc-ease), box-shadow 220ms var(--arc-ease), background-color 220ms var(--arc-ease);
+}
+.arc-input::placeholder {
+  color: var(--arc-text-muted);
+}
+.arc-input:focus {
+  outline: none;
+  border-color: var(--arc-border-focus);
+  box-shadow: 0 0 0 3px rgba(201, 184, 167, 0.12);
+  background: rgba(36, 35, 33, 0.82);
+}
+
+/* Pill Container & Active Tab */
+.arc-pill-container {
+  background: rgba(36, 35, 33, 0.56);
+  border: 1px solid var(--arc-border-soft);
+  border-radius: 9999px;
+  padding: 4px;
+}
+
+.arc-pill-active {
+  background: var(--arc-accent-ivory);
+  color: #242321;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+/* Custom Warm Range Slider */
+input[type="range"].arc-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--arc-stone);
+  outline: none;
+}
+input[type="range"].arc-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--arc-accent-ivory);
+  border: 2px solid rgba(36, 35, 33, 0.45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+input[type="range"].arc-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--arc-accent-ivory);
+  border: 2px solid rgba(36, 35, 33, 0.45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+.arc-ambient-backdrop {
+  background:
+    radial-gradient(54% 44% at 18% 10%, rgba(232, 191, 169, 0.06) 0%, transparent 62%),
+    radial-gradient(46% 42% at 84% 18%, rgba(184, 165, 219, 0.05) 0%, transparent 64%);
+}
+
+/* Subtle warm scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #242321;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(192, 184, 178, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(201, 184, 167, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #242321 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

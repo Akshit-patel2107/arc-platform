@@ -1,0 +1,77 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Deny-by-default baseline: no unauthenticated or unlisted document access.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Strict user profile collection: users/{uid}
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+
+      // Only the authenticated user may create their own profile document.
+      // Never allow storing a password field or spoofing another UID/email.
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && !('password' in request.resource.data)
+        && !('passwordHash' in request.resource.data)
+        && request.resource.data.accountStatus == 'active';
+
+      // Users may update only safe profile fields on their own document.
+      // Immutable fields: uid, email, createdAt, accountStatus, plan.
+      allow update: if isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.accountStatus == resource.data.accountStatus
+        && (!('plan' in resource.data) || request.resource.data.plan == resource.data.plan)
+        && !('password' in request.resource.data)
+        && !('passwordHash' in request.resource.data);
+
+      allow delete: if false;
+    }
+
+    // Prepared future-ready ARC collections (strictly scoped by ownerUid)
+    match /workspaces/{workspaceId} {
+      allow read: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        (request.auth.uid in resource.data.memberUids)
+      );
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /agents/{agentId} {
+      allow read, write: if isSignedIn() && (
+        (resource == null && request.resource.data.ownerUid == request.auth.uid) ||
+        (resource != null && resource.data.ownerUid == request.auth.uid)
+      );
+    }
+
+    match /conversations/{conversationId} {
+      allow read, write: if isSignedIn() && (
+        (resource == null && request.resource.data.ownerUid == request.auth.uid) ||
+        (resource != null && resource.data.ownerUid == request.auth.uid)
+      );
+    }
+
+    match /usage/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if false; // Usage counters should only be updated via trusted server/Admin SDK.
+    }
+  }
+}
