@@ -2,14 +2,13 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { sendPasswordResetEmail } from "firebase/auth";
 import { ArcLogo } from "@/components/brand/ArcLogo";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { getFirebaseAuth } from "@/lib/firebase/client";
-import { isValidEmail, mapFirebaseAuthError } from "@/lib/firebase/errors";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { isValidEmail, mapSupabaseAuthError } from "@/lib/auth/validation";
 
 export default function ResetPasswordPage() {
-  const { firebaseConfigured } = useAuth();
+  const { supabaseConfigured } = useAuth();
 
   const [step, setStep] = useState<"request" | "confirm">("request");
   const [email, setEmail] = useState("");
@@ -32,16 +31,15 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
     try {
-      if (firebaseConfigured) {
-        const auth = getFirebaseAuth();
-        if (!auth) throw new Error("Firebase is not initialized.");
-        await sendPasswordResetEmail(auth, email.trim()).catch((err) => {
-          // Only surface malformed email / rate limit / network errors — do not reveal user-not-found
-          const code = (err as { code?: string })?.code ?? "";
-          if (code !== "auth/user-not-found") {
-            throw err;
-          }
+      if (supabaseConfigured) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) throw new Error("Supabase client unavailable.");
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard/settings`,
         });
+        if (resetErr) {
+          throw resetErr;
+        }
         setMessage(
           "If an account exists for that email address, a password reset link has been sent."
         );
@@ -66,7 +64,7 @@ export default function ResetPasswordPage() {
         setStep("confirm");
       }
     } catch (err) {
-      setError(mapFirebaseAuthError(err));
+      setError(mapSupabaseAuthError(err));
     } finally {
       setLoading(false);
     }
@@ -107,7 +105,7 @@ export default function ResetPasswordPage() {
       <div className="arc-glass-workspace w-full max-w-md p-7">
         <h1 className="text-2xl font-medium text-[var(--arc-text-primary)]">Reset Password</h1>
         <p className="mt-1 text-sm text-[var(--arc-text-secondary)]">
-          {firebaseConfigured
+          {supabaseConfigured
             ? "Enter your email address and we will send a password recovery link if an account exists."
             : step === "request"
             ? "Enter your account email to generate a time-limited reset token."
@@ -130,7 +128,7 @@ export default function ResetPasswordPage() {
           </div>
         )}
 
-        {firebaseConfigured || step === "request" ? (
+        {supabaseConfigured || step === "request" ? (
           <form onSubmit={requestReset} className="mt-5 space-y-4">
             <input
               type="email"
@@ -147,7 +145,7 @@ export default function ResetPasswordPage() {
             >
               {loading
                 ? "Sending..."
-                : firebaseConfigured
+                : supabaseConfigured
                 ? "Send Password Reset Email"
                 : "Request Reset Token"}
             </button>
@@ -185,7 +183,7 @@ export default function ResetPasswordPage() {
           <Link href="/login" className="text-[var(--arc-accent-peach)] hover:underline">
             Back to Sign In
           </Link>
-          {!firebaseConfigured && step === "request" ? (
+          {!supabaseConfigured && step === "request" ? (
             <button
               type="button"
               onClick={() => setStep("confirm")}

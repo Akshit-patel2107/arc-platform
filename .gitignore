@@ -12,6 +12,15 @@ out/
 
 # Local ARC runtime database, uploads, and auto-generated dev secrets
 .arc-data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# Private keys & certificates
+*.pem
+*.key
+*.p12
 
 # Logs & OS files
 *.log

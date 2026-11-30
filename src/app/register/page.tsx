@@ -3,33 +3,47 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  createUserWithEmailAndPassword,
-  GoogleAuthProvider,
-  sendEmailVerification,
-  signInWithPopup,
-  updateProfile,
-} from "firebase/auth";
-import { ArrowRight, Check, Eye, EyeOff, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, MailCheck, Sparkles } from "lucide-react";
 import { ArcLogo } from "@/components/brand/ArcLogo";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { EmailVerificationCard } from "@/components/auth/EmailVerificationCard";
-import { getFirebaseAuth } from "@/lib/firebase/client";
-import { syncFirestoreUserProfile } from "@/lib/firebase/firestore";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
   evaluatePasswordStrength,
   isValidEmail,
-  mapFirebaseAuthError,
-} from "@/lib/firebase/errors";
+  mapSupabaseAuthError,
+} from "@/lib/auth/validation";
+
+function GoogleLogoIcon() {
+  return (
+    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
 
 export default function RegisterPage() {
   const router = useRouter();
   const {
-    firebaseConfigured,
+    supabaseConfigured,
     authReady,
     backendAuthenticated,
-    verificationPending,
-    syncFirebaseSession,
+    syncSupabaseSession,
+    signInWithGoogle,
     refreshBackendSession,
   } = useAuth();
 
@@ -40,18 +54,20 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const [error, setError] = useState("");
 
   const strength = evaluatePasswordStrength(password);
 
   useEffect(() => {
-    if (authReady && backendAuthenticated && !verificationPending) {
+    if (authReady && backendAuthenticated) {
       router.replace("/dashboard");
     }
-  }, [authReady, backendAuthenticated, verificationPending, router]);
+  }, [authReady, backendAuthenticated, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading || googleLoading) return;
     setError("");
 
     if (fullName.trim().length < 2) {
@@ -71,34 +87,47 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      if (firebaseConfigured) {
-        const auth = getFirebaseAuth();
-        if (!auth) throw new Error("Firebase is not initialized.");
+      if (supabaseConfigured) {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) throw new Error("Supabase client unavailable.");
 
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        await updateProfile(cred.user, { displayName: fullName.trim() }).catch(() => {});
-        await syncFirestoreUserProfile(cred.user, {
-          displayName: fullName.trim(),
-          provider: "password",
-        }).catch(() => {});
-        await sendEmailVerification(cred.user).catch(() => {});
-
-        const synced = await syncFirebaseSession(cred.user, {
-          workspaceName: workspaceName.trim() || undefined,
-          displayName: fullName.trim(),
+        const { data, error: signUpErr } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+            data: {
+              full_name: fullName.trim(),
+            },
+          },
         });
 
-        if (synced.ok) {
-          router.push("/dashboard");
-          router.refresh();
+        if (signUpErr) {
+          setError(mapSupabaseAuthError(signUpErr));
+          setLoading(false);
           return;
         }
-        // If verificationPending is now true, AuthProvider shows EmailVerificationCard automatically
+
+        if (data.session) {
+          const synced = await syncSupabaseSession(
+            data.session,
+            workspaceName.trim() || undefined
+          );
+          if (synced.ok) {
+            router.push("/dashboard");
+            router.refresh();
+            return;
+          }
+          setError(synced.error || "Could not initialize workspace.");
+          setLoading(false);
+          return;
+        }
+
+        setConfirmationSent(true);
         setLoading(false);
         return;
       }
 
-      // Local fallback registration when Firebase is unconfigured
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -119,38 +148,18 @@ export default function RegisterPage() {
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
-      setError(mapFirebaseAuthError(err));
+      setError(mapSupabaseAuthError(err));
       setLoading(false);
     }
   }
 
   async function handleGoogleSignUp() {
+    if (googleLoading || loading) return;
     setError("");
-    if (!firebaseConfigured) {
-      setError(
-        "Google Sign-In requires Firebase credentials in .env.local. Follow the Firebase Setup Guide in Documentation."
-      );
-      return;
-    }
     setGoogleLoading(true);
-    try {
-      const auth = getFirebaseAuth();
-      if (!auth) throw new Error("Firebase is not initialized.");
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
-      const cred = await signInWithPopup(auth, provider);
-      const synced = await syncFirebaseSession(cred.user, {
-        workspaceName: workspaceName.trim() || undefined,
-      });
-      if (!synced.ok) {
-        setError(synced.error || "Could not complete Google registration.");
-        setGoogleLoading(false);
-        return;
-      }
-      router.push("/dashboard");
-      router.refresh();
-    } catch (err) {
-      setError(mapFirebaseAuthError(err));
+    const result = await signInWithGoogle("/dashboard");
+    if (!result.ok) {
+      setError(result.error || "Google sign-in could not be started.");
       setGoogleLoading(false);
     }
   }
@@ -171,8 +180,24 @@ export default function RegisterPage() {
         </Link>
       </div>
 
-      {verificationPending ? (
-        <EmailVerificationCard />
+      {confirmationSent ? (
+        <div className="arc-glass-workspace w-full max-w-md space-y-4 p-7 sm:p-8">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--arc-border)] bg-[rgba(53,49,47,0.65)] px-3 py-1 text-xs font-medium text-[var(--arc-accent-sage)]">
+            <MailCheck className="h-3.5 w-3.5" />
+            Check Your Inbox
+          </div>
+          <h1 className="text-2xl font-medium text-[var(--arc-text-primary)]">
+            Confirm your email address
+          </h1>
+          <p className="text-sm leading-relaxed text-[var(--arc-text-secondary)]">
+            We sent a confirmation link to{" "}
+            <span className="font-medium text-[var(--arc-text-primary)]">{email}</span>. Click
+            the link in your email to activate your ARC workspace.
+          </p>
+          <Link href="/login" className="arc-btn-primary block py-2.5 text-center text-xs">
+            Return to Sign In
+          </Link>
+        </div>
       ) : (
         <div className="arc-glass-workspace w-full max-w-md p-7 sm:p-8">
           <div className="mb-6">
@@ -200,13 +225,8 @@ export default function RegisterPage() {
             disabled={googleLoading || loading}
             className="arc-btn-secondary mb-4 flex w-full items-center justify-center gap-2.5 py-2.5 text-xs font-medium disabled:opacity-55"
           >
-            <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
-              />
-            </svg>
-            {googleLoading ? "Connecting Google..." : "Continue with Google"}
+            <GoogleLogoIcon />
+            {googleLoading ? "Signing in..." : "Continue with Google"}
           </button>
 
           <div className="my-4 flex items-center gap-3 text-[11px] text-[var(--arc-text-muted)]">

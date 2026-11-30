@@ -379,8 +379,11 @@ function initSchema(db: DatabaseSync): void {
 
   const cols = db.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>;
   const colNames = new Set(cols.map((c) => c.name));
-  if (!colNames.has("firebase_uid")) {
-    db.exec("ALTER TABLE users ADD COLUMN firebase_uid TEXT;");
+  if (!colNames.has("oauth_sub")) {
+    db.exec("ALTER TABLE users ADD COLUMN oauth_sub TEXT;");
+  }
+  if (!colNames.has("google_id")) {
+    db.exec("ALTER TABLE users ADD COLUMN google_id TEXT;");
   }
   if (!colNames.has("photo_url")) {
     db.exec("ALTER TABLE users ADD COLUMN photo_url TEXT;");

@@ -13,6 +13,8 @@ interface Member {
 export default function SettingsPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [createdAt, setCreatedAt] = useState("");
   const [authProvider, setAuthProvider] = useState("password");
   const [emailVerified, setEmailVerified] = useState(true);
   const [workspaceName, setWorkspaceName] = useState("");
@@ -35,6 +37,8 @@ export default function SettingsPage() {
     if (meData.user) {
       setFullName(meData.user.full_name || "");
       setEmail(meData.user.email || "");
+      setPhotoUrl(meData.user.photo_url || null);
+      setCreatedAt(meData.user.created_at || "");
       setAuthProvider(meData.user.auth_provider || "password");
       setEmailVerified(meData.user.email_verified !== 0);
     }
@@ -146,6 +150,17 @@ export default function SettingsPage() {
                 {emailVerified ? "Verified" : "Unverified"}
               </span>
             </div>
+            {createdAt && (
+              <div>
+                Account Created: <span className="font-mono text-[var(--arc-text-primary)]">{createdAt.slice(0, 10)}</span>
+              </div>
+            )}
+            {photoUrl && (
+              <div className="flex items-center gap-2 pt-1">
+                <img src={photoUrl} alt="Profile avatar" className="h-7 w-7 rounded-full border border-[var(--arc-border)]" />
+                <span className="text-[11px] text-[var(--arc-text-muted)]">Synced Google profile avatar</span>
+              </div>
+            )}
           </div>
         </section>
       </div>

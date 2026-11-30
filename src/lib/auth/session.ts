@@ -25,12 +25,13 @@ export async function getAuthContext(): Promise<AuthContext | null> {
   const db = getDb();
   const userRow = db
     .prepare(
-      `SELECT id, email, full_name, role_title, onboarding_completed, firebase_uid, photo_url, auth_provider, email_verified, created_at, updated_at
+      `SELECT id, email, full_name, role_title, onboarding_completed, oauth_sub, google_id, photo_url, auth_provider, email_verified, created_at, updated_at
        FROM users WHERE id = ?`
     )
     .get(payload.userId) as
     | (Omit<UserRecord, "password_hash"> & {
-        firebase_uid?: string | null;
+        oauth_sub?: string | null;
+        google_id?: string | null;
         photo_url?: string | null;
         auth_provider?: string;
         email_verified?: number;
@@ -38,12 +39,6 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     | undefined;
 
   if (!userRow) return null;
-
-  const requireVerified =
-    process.env.NEXT_PUBLIC_ARC_REQUIRE_EMAIL_VERIFIED !== "false";
-  if (requireVerified && userRow.firebase_uid && userRow.email_verified === 0) {
-    return null;
-  }
 
   const memberWorkspaces = db
     .prepare(

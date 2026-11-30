@@ -1,34 +1,21 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import {
-  onAuthStateChanged,
-  sendEmailVerification,
-  signOut,
-  type User,
-} from "firebase/auth";
-import {
-  getFirebaseAuth,
-  isEmailVerificationRequired,
-  isFirebaseConfigured,
-} from "@/lib/firebase/client";
-import { syncFirestoreUserProfile } from "@/lib/firebase/firestore";
-import { mapFirebaseAuthError } from "@/lib/firebase/errors";
+import type { Session, User } from "@supabase/supabase-js";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { isSupabaseAuthConfigured } from "@/lib/supabase/config";
+import { mapSupabaseAuthError } from "@/lib/auth/validation";
 
 interface AuthContextValue {
-  firebaseConfigured: boolean;
-  firebaseUser: User | null;
+  supabaseConfigured: boolean;
+  supabaseUser: User | null;
   authReady: boolean;
   backendAuthenticated: boolean;
-  emailVerificationRequired: boolean;
-  verificationPending: boolean;
-  resendCooldown: number;
-  syncFirebaseSession: (
-    user: User,
-    opts?: { workspaceName?: string; displayName?: string }
-  ) => Promise<{ ok: boolean; error?: string; needsVerification?: boolean }>;
-  resendVerificationEmail: () => Promise<{ ok: boolean; message: string }>;
-  refreshVerificationStatus: () => Promise<{ verified: boolean; error?: string }>;
+  syncSupabaseSession: (
+    session: Session | null,
+    workspaceName?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  signInWithGoogle: (nextPath?: string) => Promise<{ ok: boolean; error?: string }>;
   refreshBackendSession: () => Promise<boolean>;
   logout: () => Promise<void>;
 }
@@ -36,21 +23,11 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const firebaseConfigured = isFirebaseConfigured();
-  const emailVerificationRequired = isEmailVerificationRequired();
+  const supabaseConfigured = isSupabaseAuthConfigured();
 
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [supabaseUser, setSupabaseUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [backendAuthenticated, setBackendAuthenticated] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = setInterval(() => {
-      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [resendCooldown]);
 
   const refreshBackendSession = useCallback(async (): Promise<boolean> => {
     try {
@@ -64,58 +41,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const syncFirebaseSession = useCallback(
+  const syncSupabaseSession = useCallback(
     async (
-      user: User,
-      opts?: { workspaceName?: string; displayName?: string }
-    ): Promise<{ ok: boolean; error?: string; needsVerification?: boolean }> => {
+      session: Session | null,
+      workspaceName?: string
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!session?.access_token) {
+        setBackendAuthenticated(false);
+        return { ok: false, error: "No active Supabase session." };
+      }
       try {
-        await syncFirestoreUserProfile(user, { displayName: opts?.displayName }).catch(
-          () => {}
-        );
-
-        if (emailVerificationRequired && !user.emailVerified) {
-          setBackendAuthenticated(false);
-          return {
-            ok: false,
-            needsVerification: true,
-            error: "Please verify your email address to unlock your ARC workspace.",
-          };
-        }
-
-        const idToken = await user.getIdToken();
-        const res = await fetch("/api/auth/firebase-session", {
+        const res = await fetch("/api/auth/supabase-session", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            idToken,
-            workspaceName: opts?.workspaceName,
+            accessToken: session.access_token,
+            workspaceName,
           }),
         });
         const data = await res.json();
         if (!res.ok) {
           setBackendAuthenticated(false);
-          return {
-            ok: false,
-            needsVerification: data.code === "EMAIL_NOT_VERIFIED",
-            error: data.error || "Unable to verify session.",
-          };
+          return { ok: false, error: data.error || "Unable to verify session." };
         }
-
         setBackendAuthenticated(true);
         return { ok: true };
       } catch (err) {
         setBackendAuthenticated(false);
-        return { ok: false, error: mapFirebaseAuthError(err) };
+        return { ok: false, error: mapSupabaseAuthError(err) };
       }
     },
-    [emailVerificationRequired]
+    []
   );
 
   useEffect(() => {
     let active = true;
 
-    if (!firebaseConfigured) {
+    if (!supabaseConfigured) {
       refreshBackendSession().finally(() => {
         if (active) setAuthReady(true);
       });
@@ -124,107 +86,100 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    const auth = getFirebaseAuth();
-    if (!auth) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
       setAuthReady(true);
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;
-      setFirebaseUser(user);
-
-      if (user) {
-        await syncFirebaseSession(user);
+      setSupabaseUser(data.session?.user ?? null);
+      if (data.session) {
+        await syncSupabaseSession(data.session);
       } else {
         await refreshBackendSession();
       }
       if (active) setAuthReady(true);
     });
 
+    const { data: subscription } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (!active) return;
+        setSupabaseUser(session?.user ?? null);
+
+        if (event === "SIGNED_OUT") {
+          setBackendAuthenticated(false);
+          return;
+        }
+        if (session && (event === "SIGNED_IN" || event === "TOKEN_REFRESHED")) {
+          await syncSupabaseSession(session);
+        }
+      }
+    );
+
     return () => {
       active = false;
-      unsubscribe();
+      subscription.subscription.unsubscribe();
     };
-  }, [firebaseConfigured, refreshBackendSession, syncFirebaseSession]);
+  }, [supabaseConfigured, refreshBackendSession, syncSupabaseSession]);
 
-  const resendVerificationEmail = useCallback(async () => {
-    if (!firebaseUser) {
-      return { ok: false, message: "No signed-in user to verify." };
-    }
-    if (resendCooldown > 0) {
-      return {
-        ok: false,
-        message: `Please wait ${resendCooldown}s before resending.`,
-      };
-    }
-    try {
-      await sendEmailVerification(firebaseUser);
-      setResendCooldown(60);
-      return {
-        ok: true,
-        message: `Verification link sent to ${firebaseUser.email}. Check your inbox or spam folder.`,
-      };
-    } catch (err) {
-      return { ok: false, message: mapFirebaseAuthError(err) };
-    }
-  }, [firebaseUser, resendCooldown]);
-
-  const refreshVerificationStatus = useCallback(async () => {
-    if (!firebaseUser) {
-      return { verified: false, error: "Not signed in." };
-    }
-    try {
-      await firebaseUser.reload();
-      const auth = getFirebaseAuth();
-      const refreshed = auth?.currentUser ?? firebaseUser;
-      setFirebaseUser(refreshed);
-
-      if (!refreshed.emailVerified) {
+  const signInWithGoogle = useCallback(
+    async (nextPath = "/dashboard"): Promise<{ ok: boolean; error?: string }> => {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) {
         return {
-          verified: false,
-          error: "Email is not verified yet. Click the link in your inbox, then try again.",
+          ok: false,
+          error:
+            "Supabase Auth is not configured in .env.local yet. See Documentation for setup steps.",
         };
       }
 
-      await refreshed.getIdToken(true);
-      const synced = await syncFirebaseSession(refreshed);
-      return { verified: synced.ok, error: synced.error };
-    } catch (err) {
-      return { verified: false, error: mapFirebaseAuthError(err) };
-    }
-  }, [firebaseUser, syncFirebaseSession]);
+      try {
+        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+          nextPath
+        )}`;
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo,
+            queryParams: {
+              access_type: "offline",
+              prompt: "select_account",
+            },
+          },
+        });
+
+        if (error) {
+          return { ok: false, error: mapSupabaseAuthError(error) };
+        }
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: mapSupabaseAuthError(err) };
+      }
+    },
+    []
+  );
 
   const logout = useCallback(async () => {
-    const auth = getFirebaseAuth();
-    if (auth) {
-      await signOut(auth).catch(() => {});
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {});
     }
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-    setFirebaseUser(null);
+    setSupabaseUser(null);
     setBackendAuthenticated(false);
   }, []);
-
-  const verificationPending = Boolean(
-    firebaseConfigured &&
-      firebaseUser &&
-      emailVerificationRequired &&
-      !firebaseUser.emailVerified
-  );
 
   return (
     <AuthContext.Provider
       value={{
-        firebaseConfigured,
-        firebaseUser,
+        supabaseConfigured,
+        supabaseUser,
         authReady,
         backendAuthenticated,
-        emailVerificationRequired,
-        verificationPending,
-        resendCooldown,
-        syncFirebaseSession,
-        resendVerificationEmail,
-        refreshVerificationStatus,
+        syncSupabaseSession,
+        signInWithGoogle,
         refreshBackendSession,
         logout,
       }}

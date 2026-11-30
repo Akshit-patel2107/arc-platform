@@ -116,22 +116,22 @@ In local mode, all ARC data (database, uploaded documents, and local runtime key
 
 ---
 
-## Moving to Cloud Production (Firebase Auth + Firestore + Supabase + Vercel)
+## Moving to Cloud Production (Supabase Auth + Google OAuth + Vercel)
 
-### Connecting Firebase Authentication & Firestore
-1. Create a Firebase project in the Firebase Console.
-2. Under **Authentication → Sign-in method**, enable **Email/Password** and **Google**.
-3. Under **Project Settings → Your apps → Web**, copy your Firebase config values into `.env.local`:
-   - `NEXT_PUBLIC_FIREBASE_API_KEY`
-   - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
-   - `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-   - `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
-   - `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
-   - `NEXT_PUBLIC_FIREBASE_APP_ID`
-4. Create a **Cloud Firestore** database in production mode and deploy the deny-by-default rules from `firestore.rules`.
+### Connecting Supabase Authentication & Google OAuth
+1. Create a project in the [Supabase Dashboard](https://supabase.com/dashboard).
+2. In **Project Settings → API**, copy your Project URL and `anon` public key into `.env.local`:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never expose in browser code)
+3. In **Authentication → URL Configuration**, set:
+   - **Site URL**: `http://localhost:3000` (or your production domain)
+   - **Redirect URLs**: `http://localhost:3000/auth/callback` and `https://your-domain.com/auth/callback`
+4. In **Google Cloud Console → APIs & Services → Credentials**, create an **OAuth 2.0 Client ID (Web application)** with Authorized Redirect URI set to Supabase's callback (`https://<your-project-ref>.supabase.co/auth/v1/callback`).
+5. In **Supabase → Authentication → Providers → Google**, enable Google and paste your Google Client ID and Client Secret.
 
 ### Optional: Moving Workspace Storage to Cloud Supabase
-1. Create a free project at Supabase.
+1. Keep your Supabase project from above.
 2. Open Supabase **SQL Editor** and run the three migration files in order:
    - `supabase/migrations/001_initial_schema.sql`
    - `supabase/migrations/002_rls_policies.sql`
@@ -142,6 +142,23 @@ In local mode, all ARC data (database, uploaded documents, and local runtime key
    - `ARC_ENCRYPTION_KEY` (random 32+ char string)
    - `ARC_ENABLE_DEMO_SEED=false` (recommended for public production)
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+
+---
+
+## Auto-Commit & Push Updates to GitHub
+
+Whenever you update the site, you can automatically commit and push safe changes (while ignoring `node_modules`, `.next`, `.arc-data`, and `.env.local`) in either of two ways:
+
+1. **Watch mode (automatic on every save)**:
+   - Double-click **`auto-sync-github.cmd`** in the project folder, **or** run:
+     ```powershell
+     npm.cmd run git:watch
+     ```
+   - Waits 6 seconds after your last edit, checks for sensitive files, commits with a file summary, and pushes to `origin/main`.
+2. **One-shot sync**:
+   ```powershell
+   npm.cmd run git:sync
+   ```
 
 ---
 

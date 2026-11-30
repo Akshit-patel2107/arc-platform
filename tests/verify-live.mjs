@@ -212,13 +212,26 @@ async function run() {
   const execData = await execNoKey.json();
   assert.equal(execData.task.status, "failed");
 
-  console.log("12. Checking Firebase session endpoint rejects unconfigured/forged tokens...");
-  const fbRes = await fetch(`${BASE}/api/auth/firebase-session`, {
+  console.log("12. Checking Supabase session endpoint rejects unconfigured/forged tokens...");
+  const sbRes = await fetch(`${BASE}/api/auth/supabase-session`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ idToken: "forged.jwt.token" }),
+    body: JSON.stringify({ accessToken: "forged.jwt.token" }),
   });
-  assert.ok(fbRes.status === 401 || fbRes.status === 503);
+  assert.ok(sbRes.status === 401 || sbRes.status === 503);
+
+  console.log("13. Checking /auth/callback error & missing code handling...");
+  const cbErrRes = await fetch(`${BASE}/auth/callback?error=access_denied`, {
+    redirect: "manual",
+  });
+  assert.equal(cbErrRes.status, 307);
+  assert.ok((cbErrRes.headers.get("location") ?? "").includes("/login?error="));
+
+  const cbMissingRes = await fetch(`${BASE}/auth/callback`, {
+    redirect: "manual",
+  });
+  assert.equal(cbMissingRes.status, 307);
+  assert.ok((cbMissingRes.headers.get("location") ?? "").includes("/login?error="));
 
   console.log("ALL 10 LIVE END-TO-END VERIFICATION CHECKS PASSED!");
 }
