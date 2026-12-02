@@ -376,24 +376,6 @@ function initSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_usage_ws ON usage_events(workspace_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_audit_ws ON audit_logs(workspace_id, created_at DESC);
   `);
-
-  const cols = db.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>;
-  const colNames = new Set(cols.map((c) => c.name));
-  if (!colNames.has("oauth_sub")) {
-    db.exec("ALTER TABLE users ADD COLUMN oauth_sub TEXT;");
-  }
-  if (!colNames.has("google_id")) {
-    db.exec("ALTER TABLE users ADD COLUMN google_id TEXT;");
-  }
-  if (!colNames.has("photo_url")) {
-    db.exec("ALTER TABLE users ADD COLUMN photo_url TEXT;");
-  }
-  if (!colNames.has("auth_provider")) {
-    db.exec("ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'password';");
-  }
-  if (!colNames.has("email_verified")) {
-    db.exec("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1;");
-  }
 }
 
 export function writeAuditLog(params: {

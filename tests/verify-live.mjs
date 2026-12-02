@@ -212,28 +212,31 @@ async function run() {
   const execData = await execNoKey.json();
   assert.equal(execData.task.status, "failed");
 
-  console.log("12. Checking Supabase session endpoint rejects unconfigured/forged tokens...");
-  const sbRes = await fetch(`${BASE}/api/auth/supabase-session`, {
+  console.log("12. Checking normal logout and email/password login flow...");
+  const badLogin = await fetch(`${BASE}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ accessToken: "forged.jwt.token" }),
+    body: JSON.stringify({ email, password: "WrongPassword99!" }),
   });
-  assert.ok(sbRes.status === 401 || sbRes.status === 503);
+  assert.equal(badLogin.status, 401);
 
-  console.log("13. Checking /auth/callback error & missing code handling...");
-  const cbErrRes = await fetch(`${BASE}/auth/callback?error=access_denied`, {
-    redirect: "manual",
+  const loginRes = await fetch(`${BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password: "QaPassword2026!" }),
   });
-  assert.equal(cbErrRes.status, 307);
-  assert.ok((cbErrRes.headers.get("location") ?? "").includes("/login?error="));
+  assert.equal(loginRes.status, 200);
+  const loginCookie = extractCookies(loginRes);
+  assert.ok(loginCookie.includes("arc_session="));
 
-  const cbMissingRes = await fetch(`${BASE}/auth/callback`, {
-    redirect: "manual",
+  const meRes = await fetch(`${BASE}/api/auth/me`, {
+    headers: { cookie: loginCookie },
   });
-  assert.equal(cbMissingRes.status, 307);
-  assert.ok((cbMissingRes.headers.get("location") ?? "").includes("/login?error="));
+  assert.equal(meRes.status, 200);
+  const meData = await meRes.json();
+  assert.equal(meData.user.email, email);
 
-  console.log("ALL 10 LIVE END-TO-END VERIFICATION CHECKS PASSED!");
+  console.log("ALL 12 LIVE END-TO-END VERIFICATION CHECKS PASSED!");
 }
 
 run().catch((err) => {

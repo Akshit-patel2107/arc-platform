@@ -13,10 +13,7 @@ interface Member {
 export default function SettingsPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [createdAt, setCreatedAt] = useState("");
-  const [authProvider, setAuthProvider] = useState("password");
-  const [emailVerified, setEmailVerified] = useState(true);
   const [workspaceName, setWorkspaceName] = useState("");
   const [plan, setPlan] = useState("free");
   const [role, setRole] = useState("owner");
@@ -37,10 +34,7 @@ export default function SettingsPage() {
     if (meData.user) {
       setFullName(meData.user.full_name || "");
       setEmail(meData.user.email || "");
-      setPhotoUrl(meData.user.photo_url || null);
       setCreatedAt(meData.user.created_at || "");
-      setAuthProvider(meData.user.auth_provider || "password");
-      setEmailVerified(meData.user.email_verified !== 0);
     }
     if (meData.workspace) {
       setWorkspaceName(meData.workspace.name);
@@ -145,20 +139,14 @@ export default function SettingsPage() {
               Plan Tier: <strong className="uppercase text-[var(--arc-accent-lavender)]">{plan}</strong> (BYOK enabled)
             </div>
             <div>
-              Authentication: <strong className="capitalize text-[var(--arc-text-primary)]">{authProvider}</strong>{" "}
+              Authentication: <strong className="text-[var(--arc-text-primary)]">Email &amp; Password</strong>{" "}
               <span className="ml-1 rounded-full bg-[rgba(167,182,160,0.16)] px-2 py-0.5 text-[10px] text-[var(--arc-accent-sage)]">
-                {emailVerified ? "Verified" : "Unverified"}
+                Active
               </span>
             </div>
             {createdAt && (
               <div>
                 Account Created: <span className="font-mono text-[var(--arc-text-primary)]">{createdAt.slice(0, 10)}</span>
-              </div>
-            )}
-            {photoUrl && (
-              <div className="flex items-center gap-2 pt-1">
-                <img src={photoUrl} alt="Profile avatar" className="h-7 w-7 rounded-full border border-[var(--arc-border)]" />
-                <span className="text-[11px] text-[var(--arc-text-muted)]">Synced Google profile avatar</span>
               </div>
             )}
           </div>

@@ -25,18 +25,10 @@ export async function getAuthContext(): Promise<AuthContext | null> {
   const db = getDb();
   const userRow = db
     .prepare(
-      `SELECT id, email, full_name, role_title, onboarding_completed, oauth_sub, google_id, photo_url, auth_provider, email_verified, created_at, updated_at
+      `SELECT id, email, full_name, role_title, onboarding_completed, created_at, updated_at
        FROM users WHERE id = ?`
     )
-    .get(payload.userId) as
-    | (Omit<UserRecord, "password_hash"> & {
-        oauth_sub?: string | null;
-        google_id?: string | null;
-        photo_url?: string | null;
-        auth_provider?: string;
-        email_verified?: number;
-      })
-    | undefined;
+    .get(payload.userId) as Omit<UserRecord, "password_hash"> | undefined;
 
   if (!userRow) return null;
 

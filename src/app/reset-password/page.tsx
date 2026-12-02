@@ -3,13 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArcLogo } from "@/components/brand/ArcLogo";
-import { useAuth } from "@/components/auth/AuthProvider";
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { isValidEmail, mapSupabaseAuthError } from "@/lib/auth/validation";
+import { isValidEmail } from "@/lib/auth/validation";
 
 export default function ResetPasswordPage() {
-  const { supabaseConfigured } = useAuth();
-
   const [step, setStep] = useState<"request" | "confirm">("request");
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
@@ -31,26 +27,10 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
     try {
-      if (supabaseConfigured) {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) throw new Error("Supabase client unavailable.");
-        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard/settings`,
-        });
-        if (resetErr) {
-          throw resetErr;
-        }
-        setMessage(
-          "If an account exists for that email address, a password reset link has been sent."
-        );
-        setLoading(false);
-        return;
-      }
-
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "request", email }),
+        body: JSON.stringify({ action: "request", email: email.trim() }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -63,8 +43,8 @@ export default function ResetPasswordPage() {
         }
         setStep("confirm");
       }
-    } catch (err) {
-      setError(mapSupabaseAuthError(err));
+    } catch {
+      setError("Network error. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -89,7 +69,7 @@ export default function ResetPasswordPage() {
         setLocalToken("");
       }
     } catch {
-      setError("Network error.");
+      setError("Network error. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -105,9 +85,7 @@ export default function ResetPasswordPage() {
       <div className="arc-glass-workspace w-full max-w-md p-7">
         <h1 className="text-2xl font-medium text-[var(--arc-text-primary)]">Reset Password</h1>
         <p className="mt-1 text-sm text-[var(--arc-text-secondary)]">
-          {supabaseConfigured
-            ? "Enter your email address and we will send a password recovery link if an account exists."
-            : step === "request"
+          {step === "request"
             ? "Enter your account email to generate a time-limited reset token."
             : "Enter your reset token and choose a new password."}
         </p>
@@ -124,11 +102,11 @@ export default function ResetPasswordPage() {
         )}
         {localToken && (
           <div className="mt-3 rounded-xl border border-[var(--arc-border)] bg-[rgba(43,41,40,0.7)] p-3 font-mono text-xs text-[var(--arc-accent-champagne)] break-all">
-            Local reset token: {localToken}
+            Reset token: {localToken}
           </div>
         )}
 
-        {supabaseConfigured || step === "request" ? (
+        {step === "request" ? (
           <form onSubmit={requestReset} className="mt-5 space-y-4">
             <input
               type="email"
@@ -143,11 +121,7 @@ export default function ResetPasswordPage() {
               disabled={loading}
               className="arc-btn-primary w-full py-2.5 text-sm"
             >
-              {loading
-                ? "Sending..."
-                : supabaseConfigured
-                ? "Send Password Reset Email"
-                : "Request Reset Token"}
+              {loading ? "Preparing..." : "Request Reset Token"}
             </button>
           </form>
         ) : (
@@ -183,7 +157,7 @@ export default function ResetPasswordPage() {
           <Link href="/login" className="text-[var(--arc-accent-peach)] hover:underline">
             Back to Sign In
           </Link>
-          {!supabaseConfigured && step === "request" ? (
+          {step === "request" && (
             <button
               type="button"
               onClick={() => setStep("confirm")}
@@ -191,7 +165,7 @@ export default function ResetPasswordPage() {
             >
               Already have a token?
             </button>
-          ) : null}
+          )}
         </div>
       </div>
     </div>

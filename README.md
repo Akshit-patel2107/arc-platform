@@ -116,32 +116,15 @@ In local mode, all ARC data (database, uploaded documents, and local runtime key
 
 ---
 
-## Moving to Cloud Production (Supabase Auth + Google OAuth + Vercel)
+## Authentication & Production Environment
 
-### Connecting Supabase Authentication & Google OAuth
-1. Create a project in the [Supabase Dashboard](https://supabase.com/dashboard).
-2. In **Project Settings → API**, copy your Project URL and `anon` public key into `.env.local`:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` (server-side only; never expose in browser code)
-3. In **Authentication → URL Configuration**, set:
-   - **Site URL**: `http://localhost:3000` (or your production domain)
-   - **Redirect URLs**: `http://localhost:3000/auth/callback` and `https://your-domain.com/auth/callback`
-4. In **Google Cloud Console → APIs & Services → Credentials**, create an **OAuth 2.0 Client ID (Web application)** with Authorized Redirect URI set to Supabase's callback (`https://<your-project-ref>.supabase.co/auth/v1/callback`).
-5. In **Supabase → Authentication → Providers → Google**, enable Google and paste your Google Client ID and Client Secret.
+ARC uses built-in email & password authentication backed by scrypt password hashing, HMAC-SHA256 HTTP-only session cookies, and SQLite workspace isolation — zero external OAuth setup required.
 
-### Optional: Moving Workspace Storage to Cloud Supabase
-1. Keep your Supabase project from above.
-2. Open Supabase **SQL Editor** and run the three migration files in order:
-   - `supabase/migrations/001_initial_schema.sql`
-   - `supabase/migrations/002_rls_policies.sql`
-   - `supabase/migrations/003_pgvector_functions.sql`
-3. Copy `.env.example` to `.env.local` (or set environment variables in Vercel):
-   - `NEXT_PUBLIC_APP_URL`
-   - `ARC_SESSION_SECRET` (random 32+ char string)
-   - `ARC_ENCRYPTION_KEY` (random 32+ char string)
-   - `ARC_ENABLE_DEMO_SEED=false` (recommended for public production)
-   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+For production hosting, copy `.env.example` to `.env.local` (or configure environment variables in your host) and set:
+- `NEXT_PUBLIC_APP_URL`: your public HTTPS origin
+- `ARC_SESSION_SECRET`: random 32+ character string
+- `ARC_ENCRYPTION_SECRET`: random 32+ character string
+- `ARC_ENABLE_DEMO_SEED=false`: recommended for public production
 
 ---
 
