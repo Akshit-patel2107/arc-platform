@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { AuthError, requireAuthContext } from "@/lib/auth/session";
-import { getDb, writeAuditLog } from "@/lib/db/sqlite";
+import { getArcDataDir, getDb, writeAuditLog } from "@/lib/db/sqlite";
 import type { KnowledgeBaseRecord, ProviderConnectionRecord, ProviderType } from "@/lib/db/types";
 import { decryptSecret, generateId } from "@/lib/security/crypto";
 import { sanitizeErrorMessage } from "@/lib/security/validation";
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     const buffer = Buffer.from(arrayBuffer);
 
     const fileId = generateId();
-    const uploadDir = path.join(process.cwd(), ".arc-data", "uploads", ctx.workspace.id);
+    const uploadDir = path.join(getArcDataDir(), "uploads", ctx.workspace.id);
     fs.mkdirSync(uploadDir, { recursive: true });
     const storagePath = path.join(uploadDir, `${fileId}-${safeName}`);
     fs.writeFileSync(storagePath, buffer);

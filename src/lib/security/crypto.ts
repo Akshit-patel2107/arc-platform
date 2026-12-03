@@ -10,7 +10,8 @@ interface RuntimeSecrets {
 let cachedSecrets: RuntimeSecrets | null = null;
 
 function getDataRoot(): string {
-  const root = path.join(process.cwd(), ".arc-data");
+  const customDir = process.env.ARC_DATA_DIR?.trim();
+  const root = customDir || path.join(process.cwd(), ".arc-data");
   if (!fs.existsSync(root)) {
     fs.mkdirSync(root, { recursive: true });
   }
@@ -21,7 +22,9 @@ function getRuntimeSecrets(): RuntimeSecrets {
   if (cachedSecrets) return cachedSecrets;
 
   const envSession = process.env.ARC_SESSION_SECRET?.trim();
-  const envEnc = process.env.ARC_ENCRYPTION_KEY?.trim();
+  const envEnc =
+    process.env.ARC_ENCRYPTION_KEY?.trim() ||
+    process.env.ARC_ENCRYPTION_SECRET?.trim();
 
   if (envSession && envSession.length >= 24 && envEnc && envEnc.length >= 32) {
     const keyHex = crypto.createHash("sha256").update(envEnc).digest("hex");

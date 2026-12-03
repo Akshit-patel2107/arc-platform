@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getDb } from "@/lib/db/sqlite";
+import { getArcDataDir, getDb } from "@/lib/db/sqlite";
 import { generateId, hashPassword } from "@/lib/security/crypto";
 import { chunkDocumentText } from "@/lib/knowledge/chunker";
 
@@ -75,7 +75,7 @@ export function ensureDemoWorkspaceIfEnabled(): void {
     "Pricing Tiers: Free tier supports Bring Your Own Key (BYOK) with up to 3 projects, 3 assistants, and 500 monthly platform requests.",
   ].join("\n\n");
 
-  const uploadDir = path.join(process.cwd(), ".arc-data", "uploads", workspaceId);
+  const uploadDir = path.join(getArcDataDir(), "uploads", workspaceId);
   fs.mkdirSync(uploadDir, { recursive: true });
   const storagePath = path.join(uploadDir, `${fileId}-arc-handbook.txt`);
   fs.writeFileSync(storagePath, sampleDocText, "utf8");

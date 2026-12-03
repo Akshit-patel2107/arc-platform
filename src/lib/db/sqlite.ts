@@ -4,6 +4,15 @@ import path from "node:path";
 
 let dbInstance: DatabaseSync | null = null;
 
+export function getArcDataDir(): string {
+  const customDir = process.env.ARC_DATA_DIR?.trim();
+  const dataDir = customDir || path.join(process.cwd(), ".arc-data");
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  return dataDir;
+}
+
 export function getDbPath(): string {
   const customPath = process.env.ARC_SQLITE_PATH?.trim();
   if (customPath) {
@@ -11,11 +20,7 @@ export function getDbPath(): string {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     return customPath;
   }
-  const dataDir = path.join(process.cwd(), ".arc-data");
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
-  }
-  return path.join(dataDir, "arc.db");
+  return path.join(getArcDataDir(), "arc.db");
 }
 
 export function getDb(): DatabaseSync {

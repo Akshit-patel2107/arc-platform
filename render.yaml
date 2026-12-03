@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: arc-platform
+    runtime: node
+    plan: starter
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    disk:
+      name: arc-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.18.0
+      - key: ARC_STORAGE_DRIVER
+        value: local
+      - key: ARC_DATA_DIR
+        value: /var/data
+      - key: ARC_SESSION_SECRET
+        generateValue: true
+      - key: ARC_ENCRYPTION_KEY
+        generateValue: true
+      - key: ARC_ENABLE_DEMO_SEED
+        value: "true"
